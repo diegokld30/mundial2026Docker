@@ -1,0 +1,106 @@
+<!DOCTYPE html>
+<html lang="es">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <title>Mundial 2026 · Plantilla guardada</title>
+    <link rel="preconnect" href="https://fonts.googleapis.com" />
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+    <link
+      href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&family=Oswald:wght@400;500;600;700&display=swap"
+      rel="stylesheet"
+    />
+    <link rel="stylesheet" href="styles.css" />
+  </head>
+  <body>
+    <div class="wrap">
+      <header class="scoreboard">
+        <div class="brand">
+          <div class="crest">26</div>
+          <div>
+            <h1>Convocatoria Mundial 2026</h1>
+            <span>Selecciones &amp; Jugadores</span>
+          </div>
+        </div>
+        <nav class="nav">
+          <a href="index.html">Registrar</a>
+          <a href="datos.html" class="active">Ver plantilla</a>
+        </nav>
+      </header>
+
+      <section class="panel">
+        <div class="toolbar">
+          <div>
+            <h2 class="panel-title">Plantilla guardada</h2>
+            <p class="panel-sub" style="margin: 0">
+              Datos leídos directamente de PostgreSQL (JOIN jugadores ⨝ selecciones).
+            </p>
+          </div>
+          <span class="counter">Total: <b id="total">0</b></span>
+        </div>
+
+        <div id="roster" class="roster"></div>
+
+        <div id="vacio" class="empty" hidden>
+          <div class="big">Aún no hay jugadores</div>
+          <div>Ve a “Registrar” e ingresa el primero.</div>
+        </div>
+      </section>
+    </div>
+
+    <script>
+      const API = '/api';
+
+      function tarjeta(j) {
+        const sel = j.seleccion || {};
+        const cap = j.esCapitan
+          ? '<div class="captain" title="Capitán">C</div>'
+          : '';
+        const altura = j.alturaM ? `${j.alturaM} m` : '—';
+        return `
+          <article class="card">
+            ${cap}
+            <div class="dorsal">${j.dorsal}</div>
+            <div class="card-body">
+              <h3>${escape(j.nombre)}</h3>
+              <p class="meta">
+                ${escape(j.posicion)} · ${altura}<br />
+                Nac: ${j.fechaNacimiento}
+              </p>
+              <span class="chip">${escape(sel.nombre || 'Sin selección')}</span>
+            </div>
+          </article>`;
+      }
+
+      function escape(s) {
+        return String(s)
+          .replace(/&/g, '&amp;')
+          .replace(/</g, '&lt;')
+          .replace(/>/g, '&gt;');
+      }
+
+      async function cargar() {
+        const cont = document.getElementById('roster');
+        const vacio = document.getElementById('vacio');
+        try {
+          const res = await fetch(`${API}/jugadores`);
+          const data = await res.json();
+          document.getElementById('total').textContent = data.length;
+
+          if (!data.length) {
+            cont.innerHTML = '';
+            vacio.hidden = false;
+            return;
+          }
+          vacio.hidden = true;
+          cont.innerHTML = data.map(tarjeta).join('');
+        } catch (e) {
+          vacio.hidden = false;
+          vacio.querySelector('.big').textContent = 'Sin conexión a la API';
+        }
+      }
+
+      cargar();
+    </script>
+  </body>
+</html>

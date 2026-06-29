@@ -1,0 +1,49 @@
+# =====================================================================
+#  Orquestacion de los DOS contenedores del proyecto.
+#  - db:  PostgreSQL con un VOLUMEN NOMBRADO (persistencia real)
+#  - api: la app NestJS construida desde el Dockerfile
+#  Compose crea ademas una RED propia donde "api" alcanza a "db" por
+#  su nombre de servicio (db), sin exponer IPs.
+# =====================================================================
+
+services:
+  db:
+    image: postgres:16-alpine
+    container_name: mundial_db
+    restart: unless-stopped
+    environment:
+      POSTGRES_USER: mundial
+      POSTGRES_PASSWORD: mundial2026
+      POSTGRES_DB: mundial2026
+    ports:
+      - "5432:5432"           # opcional: para inspeccionar con DBeaver/psql/Datagrip
+    volumes:
+      # 1) Persistencia de datos: aunque borres el contenedor, el volumen queda
+      - mundial_data:/var/lib/postgresql/data
+      # 2) Script de inicializacion (solo corre al crear el volumen por 1ra vez)
+      - ./db/init.sql:/docker-entrypoint-initdb.d/init.sql:ro
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U mundial -d mundial2026"]
+      interval: 5s
+      timeout: 5s
+      retries: 5
+
+  api:
+    build: .                  # construye la imagen con el Dockerfile local
+    container_name: mundial_api
+    restart: unless-stopped
+    environment:
+      DB_HOST: db             # nombre del servicio dentro de la red de compose
+      DB_PORT: 5432
+      DB_USER: mundial
+      DB_PASSWORD: mundial2026
+      DB_NAME: mundial2026
+      PORT: 3000
+    ports:
+      - "3000:3000"
+    depends_on:
+      db:
+        condition: service_healthy   # arranca la API solo cuando la BD esta lista
+
+volumes:
+  mundial_data:

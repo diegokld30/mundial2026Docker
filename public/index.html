@@ -1,0 +1,191 @@
+<!DOCTYPE html>
+<html lang="es">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <title>Mundial 2026 · Registrar jugador</title>
+    <link rel="preconnect" href="https://fonts.googleapis.com" />
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+    <link
+      href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&family=Oswald:wght@400;500;600;700&display=swap"
+      rel="stylesheet"
+    />
+    <link rel="stylesheet" href="styles.css" />
+  </head>
+  <body>
+    <div class="wrap">
+      <header class="scoreboard">
+        <div class="brand">
+          <div class="crest">26</div>
+          <div>
+            <h1>Convocatoria Mundial 2026</h1>
+            <span>Selecciones &amp; Jugadores</span>
+          </div>
+        </div>
+        <nav class="nav">
+          <a href="index.html" class="active">Registrar</a>
+          <a href="datos.html">Ver plantilla</a>
+        </nav>
+      </header>
+
+      <section class="panel">
+        <h2 class="panel-title">Registrar jugador</h2>
+        <p class="panel-sub">
+          Completa la ficha y guárdala. El dato se persiste en PostgreSQL dentro
+          del contenedor.
+        </p>
+
+        <div class="grid">
+          <div class="field col-2">
+            <label for="nombre">Nombre completo</label>
+            <input id="nombre" type="text" maxlength="100" placeholder="Lionel Messi" />
+          </div>
+
+          <div class="field">
+            <label for="dorsal">Dorsal</label>
+            <input id="dorsal" type="number" min="1" max="99" placeholder="10" />
+          </div>
+
+          <div class="field">
+            <label for="posicion">Posición</label>
+            <select id="posicion">
+              <option value="">Selecciona…</option>
+              <option>Portero</option>
+              <option>Defensa</option>
+              <option>Lateral</option>
+              <option>Mediocampista</option>
+              <option>Extremo</option>
+              <option>Delantero</option>
+            </select>
+          </div>
+
+          <div class="field">
+            <label for="fechaNacimiento">Fecha de nacimiento</label>
+            <input id="fechaNacimiento" type="date" />
+          </div>
+
+          <div class="field">
+            <label for="alturaM">Altura (m)</label>
+            <input id="alturaM" type="number" step="0.01" min="1.40" max="2.20" placeholder="1.70" />
+          </div>
+
+          <div class="field">
+            <label for="seleccionId">Selección</label>
+            <select id="seleccionId">
+              <option value="">Cargando…</option>
+            </select>
+          </div>
+
+          <div class="field check">
+            <input id="esCapitan" type="checkbox" />
+            <label for="esCapitan">Es capitán</label>
+          </div>
+        </div>
+
+        <ul id="errores" class="errlist" hidden></ul>
+
+        <div class="actions">
+          <button class="btn" id="guardar">Guardar jugador</button>
+          <span class="counter">
+            Jugadores persistidos: <b id="total">0</b>
+          </span>
+        </div>
+      </section>
+    </div>
+
+    <div id="toast" class="toast"></div>
+
+    <script>
+      const API = '/api';
+
+      async function cargarSelecciones() {
+        const sel = document.getElementById('seleccionId');
+        try {
+          const res = await fetch(`${API}/selecciones`);
+          const data = await res.json();
+          sel.innerHTML = '<option value="">Selecciona…</option>';
+          data.forEach((s) => {
+            const o = document.createElement('option');
+            o.value = s.id;
+            o.textContent = `${s.nombre} (${s.confederacion})`;
+            sel.appendChild(o);
+          });
+        } catch (e) {
+          sel.innerHTML = '<option value="">Sin conexión a la API</option>';
+        }
+      }
+
+      async function cargarTotal() {
+        try {
+          const res = await fetch(`${API}/jugadores/count`);
+          const { total } = await res.json();
+          document.getElementById('total').textContent = total;
+        } catch (e) {
+          /* la API aún no responde */
+        }
+      }
+
+      function toast(msg, esError = false) {
+        const t = document.getElementById('toast');
+        t.textContent = msg;
+        t.className = 'toast show' + (esError ? ' error' : '');
+        setTimeout(() => (t.className = 'toast'), 2600);
+      }
+
+      function leerFormulario() {
+        return {
+          nombre: document.getElementById('nombre').value.trim(),
+          dorsal: Number(document.getElementById('dorsal').value),
+          posicion: document.getElementById('posicion').value,
+          fechaNacimiento: document.getElementById('fechaNacimiento').value,
+          alturaM: Number(document.getElementById('alturaM').value),
+          esCapitan: document.getElementById('esCapitan').checked,
+          seleccionId: Number(document.getElementById('seleccionId').value),
+        };
+      }
+
+      async function guardar() {
+        const errBox = document.getElementById('errores');
+        errBox.hidden = true;
+        errBox.innerHTML = '';
+
+        const dto = leerFormulario();
+        try {
+          const res = await fetch(`${API}/jugadores`, {
+            method: 'POST',
+            headers: { 'Content-Type': 'application/json' },
+            body: JSON.stringify(dto),
+          });
+
+          if (!res.ok) {
+            const err = await res.json();
+            const msgs = Array.isArray(err.message) ? err.message : [err.message];
+            msgs.forEach((m) => {
+              const li = document.createElement('li');
+              li.textContent = m;
+              errBox.appendChild(li);
+            });
+            errBox.hidden = false;
+            toast('Revisa los campos marcados', true);
+            return;
+          }
+
+          toast(`${dto.nombre} convocado correctamente`);
+          // limpiar campos del jugador (dejamos selección elegida)
+          ['nombre', 'dorsal', 'fechaNacimiento', 'alturaM'].forEach(
+            (id) => (document.getElementById(id).value = ''),
+          );
+          document.getElementById('posicion').value = '';
+          document.getElementById('esCapitan').checked = false;
+          cargarTotal();
+        } catch (e) {
+          toast('No se pudo conectar con la API', true);
+        }
+      }
+
+      document.getElementById('guardar').addEventListener('click', guardar);
+      cargarSelecciones();
+      cargarTotal();
+    </script>
+  </body>
+</html>
